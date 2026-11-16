@@ -1,4 +1,4 @@
-# PaperMind AI — Cloud-Native Document Intelligence with MCP, MongoDB & FastAPI
+# AI — Cloud-Native Document Intelligence with MCP, MongoDB & FastAPI
 
 A production-ready, enterprise-grade **Retrieval-Augmented Generation (RAG)** application built with **FastAPI**, **Streamlit**, **LangChain**, **Model Context Protocol (MCP)**, **MongoDB**, **Qdrant Cloud**, and **OpenRouter**.
 
