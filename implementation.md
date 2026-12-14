@@ -2,7 +2,7 @@
 
 This guide provides a comprehensive, step-by-step walkthrough for building a production-grade, beginner-friendly **Retrieval-Augmented Generation (RAG)** application from scratch. 
 
-The application allows users to upload any text-based PDF, index its contents into a managed **Qdrant Cloud** vector database, and ask natural language questions. Answers are generated using **OpenRouter** (`recursive/flint-v1.0:free`), grounded **exclusively** in the uploaded document, and accompanied by **exact page-number citations** and an interactive chunk inspection panel.
+The application allows users to upload any text-based PDF, index its contents into a managed **Qdrant Cloud** vector database, and ask natural language questions. Answers are generated using **OpenRouter** (`recursive/flint-v1.1:free`), grounded **exclusively** in the uploaded document, and accompanied by **exact page-number citations** and an interactive chunk inspection panel.
 
 ---
 
@@ -32,7 +32,7 @@ Large Language Models (LLMs) are trained on massive public datasets, but they do
 2. **Chunking:** Documents are too large to embed as single blocks. We split pages into overlapping chunks of **1,000 characters** with **400 characters of overlap** using `RecursiveCharacterTextSplitter`. Overlap ensures that sentences split across chunk boundaries do not lose their semantic context.
 3. **Embedding Generation:** Each text chunk is converted into a 384-dimensional dense numerical vector using Hugging Face's `sentence-transformers/all-MiniLM-L6-v2`. Semantic meaning is captured in geometric space: chunks with similar meanings point in similar directions.
 4. **Cloud Storage & Filtered Retrieval:** Vectors and metadata (`doc_id`, `filename`, `page`, `chunk_index`) are stored in **Qdrant Cloud**. When a question is asked, it is converted into a vector, and Qdrant computes **Cosine Similarity** to find the top matching chunks. The search is filtered by `doc_id` so that multiple uploaded documents never contaminate each other.
-5. **Grounded Answer Generation:** The retrieved passages are inserted into a prompt sent to OpenRouter (`recursive/flint-v1.0:free`). A strict grounding prompt instructs the model to answer using *only* the provided excerpts. If the information is missing, the model responds with: `"The provided document does not contain information to answer this question."`
+5. **Grounded Answer Generation:** The retrieved passages are inserted into a prompt sent to OpenRouter (`recursive/flint-v1.1:free`). A strict grounding prompt instructs the model to answer using *only* the provided excerpts. If the information is missing, the model responds with: `"The provided document does not contain information to answer this question."`
 
 ---
 
@@ -47,7 +47,7 @@ Large Language Models (LLMs) are trained on massive public datasets, but they do
 | **RecursiveCharacterTextSplitter** | Text chunking | Splits text respecting paragraph, sentence, and word boundaries |
 | **Hugging Face (`sentence-transformers`)** | Local embedding model | `all-MiniLM-L6-v2` runs fast on CPU, produces 384-dim normalized vectors |
 | **Qdrant Cloud (`qdrant-client`, `langchain-qdrant`)** | Cloud vector database | Managed, high-speed vector index with metadata filtering. **No Docker needed.** |
-| **OpenRouter (`langchain-openai`)** | LLM API gateway | Provides OpenAI-compatible endpoint for models like `recursive/flint-v1.0:free` |
+| **OpenRouter (`langchain-openai`)** | LLM API gateway | Provides OpenAI-compatible endpoint for models like `recursive/flint-v1.1:free` |
 | **python-dotenv** | Secret management | Loads API keys from `.env` without hardcoding credentials |
 | **pytest** | Automated test suite | Verifies chunking, metadata preservation, and prompt grounding |
 
@@ -71,7 +71,7 @@ Before writing code, set up the following free accounts:
 1. Sign up at [https://openrouter.ai/](https://openrouter.ai/).
 2. Go to **Keys** ([https://openrouter.ai/keys](https://openrouter.ai/keys)) and click **Create Key**.
 3. Name it `learn-rag-workshop` and copy the generated secret key (starts with `sk-or-v1-...`).
-4. The project uses the free-tier model `recursive/flint-v1.0:free`, so credit purchase is not required to get started.
+4. The project uses the free-tier model `recursive/flint-v1.1:free`, so credit purchase is not required to get started.
 
 ---
 
@@ -105,7 +105,7 @@ learn-rag/
 - **`rag/config.py`**: Reads configuration settings from `.env`, provides the `AppConfig` dataclass, and validates that cloud credentials are set while explicitly rejecting `localhost` endpoints.
 - **`rag/ingestion.py`**: Handles PDF binary processing, computes a unique SHA-256 `doc_id`, loads pages via `PyPDFLoader`, normalizes 0-indexed page numbers to 1-indexed numbers, chunks text using `RecursiveCharacterTextSplitter` (1,000 characters, 400 overlap), and uploads vectors into Qdrant Cloud.
 - **`rag/retrieval.py`**: Loads and caches the Hugging Face `all-MiniLM-L6-v2` embedding model, executes similarity searches on Qdrant Cloud filtered by `metadata.doc_id` to prevent multi-document mixing, and extracts deduplicated page citations.
-- **`rag/generation.py`**: Prepares context blocks, enforces strict grounding instructions via `GROUNDED_SYSTEM_PROMPT`, calls OpenRouter (`recursive/flint-v1.0:free`) at `temperature=0.2`, and returns answers bundled with citations.
+- **`rag/generation.py`**: Prepares context blocks, enforces strict grounding instructions via `GROUNDED_SYSTEM_PROMPT`, calls OpenRouter (`recursive/flint-v1.1:free`) at `temperature=0.2`, and returns answers bundled with citations.
 - **`rag/__init__.py`**: Exposes the primary functions of the `rag` package through a clean, unified public interface.
 - **`requirements.txt`**: Specifies all required Python libraries with compatible version constraints.
 - **`.env.example`**: A safe configuration template showing required environment variables without real secrets.
@@ -213,7 +213,7 @@ QDRANT_COLLECTION_NAME=learning_rag
 
 # OpenRouter LLM Configuration
 OPENROUTER_API_KEY=your_openrouter_api_key_here
-OPENROUTER_MODEL=recursive/flint-v1.0:free
+OPENROUTER_MODEL=recursive/flint-v1.1:free
 ```
 
 ### Step 6.3: Create `.env`
@@ -224,7 +224,7 @@ QDRANT_URL=https://your-actual-cluster-url.aws.cloud.qdrant.io
 QDRANT_API_KEY=your_actual_qdrant_api_key
 QDRANT_COLLECTION_NAME=learning_rag
 OPENROUTER_API_KEY=sk-or-v1-your_actual_openrouter_key
-OPENROUTER_MODEL=recursive/flint-v1.0:free
+OPENROUTER_MODEL=recursive/flint-v1.1:free
 ```
 
 ---
@@ -749,7 +749,7 @@ Constructs the grounded prompt, communicates with OpenRouter, handles fallback g
 ```python
 """
 Generation Module for Learn RAG.
-Connects to OpenRouter API (recursive/flint-v1.0:free by default),
+Connects to OpenRouter API (recursive/flint-v1.1:free by default),
 enforces strict context grounding, handles fallback when information is missing,
 and bundles answers with source citations.
 """
@@ -847,7 +847,7 @@ ANSWER (grounded strictly in the document context above):"""
     try:
         response = llm.invoke(messages)
     except Exception as e:
-        fallback_model = "meta-llama/llama-3.1-8b-instruct"
+        fallback_model = "google/gemma-4-26b-a4b-it:free"
         if ("404" in str(e) or "not available" in str(e).lower()) and model_name != fallback_model:
             fallback_llm = get_llm_client(openrouter_api_key=openrouter_api_key, model_name=fallback_model, temperature=0.2)
             response = fallback_llm.invoke(messages)
@@ -934,7 +934,7 @@ Learn RAG — Chat with Your PDF
 ================================
 Interactive Streamlit demonstration application for Retrieval-Augmented Generation (RAG).
 Uses Qdrant Cloud as the vector database, Hugging Face sentence-transformers for embeddings,
-and OpenRouter (recursive/flint-v1.0:free) for strictly grounded answer generation.
+and OpenRouter (recursive/flint-v1.1:free) for strictly grounded answer generation.
 """
 
 import os
@@ -1561,8 +1561,8 @@ To test the application in a classroom or technical workshop:
 |---|---|---|
 | `QDRANT_URL points to localhost` | Local Docker address used in `.env` | Local databases are not permitted. Use your official Qdrant Cloud cluster URL (`https://...aws.cloud.qdrant.io:6333`). |
 | `401 Unauthorized (Qdrant)` | Invalid or expired Qdrant API key | Navigate to Qdrant Cloud Console > **API Keys**, generate a new key, and update `QDRANT_API_KEY` in `.env`. |
-| `401 Unauthorized (OpenRouter)` | Missing key or insufficient credits | Verify your key at [openrouter.ai/keys](https://openrouter.ai/keys). Ensure `OPENROUTER_MODEL=recursive/flint-v1.0:free`. |
-| `Model ... is no longer available on OpenRouter (404)` | Provider retired the model identifier | The application includes an automatic fallback to `meta-llama/llama-3.1-8b-instruct`. You can also configure any active OpenRouter model in `.env`. |
+| `401 Unauthorized (OpenRouter)` | Missing key or insufficient credits | Verify your key at [openrouter.ai/keys](https://openrouter.ai/keys). Ensure `OPENROUTER_MODEL=recursive/flint-v1.1:free`. |
+| `Model ... is no longer available on OpenRouter (404)` | Provider retired the model identifier | The application includes an automatic fallback to `google/gemma-4-26b-a4b-it:free`. You can also configure any active OpenRouter model in `.env`. |
 | `PDF contains no extractable text` | PDF contains scanned images only | `PyPDFLoader` requires selectable digital text. Use a digital PDF or apply an OCR tool beforehand. |
 | Model refuses valid questions (`Does not contain info...`) | Greedy decoding over-refusal at `temp=0.0` | Ensure `temperature=0.2` in `rag/generation.py` to allow natural synthesis while strictly bounding output to context. |
 | Port 8501 is not available | Another instance of Streamlit is running | Start Streamlit on another port: `streamlit run app.py --server.port 8502`. |

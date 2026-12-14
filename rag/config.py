@@ -23,7 +23,7 @@ class AppConfig:
     
     # OpenRouter API configuration
     openrouter_api_key: str = os.getenv("OPENROUTER_API_KEY", "").strip()
-    openrouter_model: str = os.getenv("OPENROUTER_MODEL", "recursive/flint-v1.0:free").strip()
+    openrouter_model: str = os.getenv("OPENROUTER_MODEL", "recursive/flint-v1.1:free").strip()
     
     # MongoDB Configuration
     mongodb_uri: str = os.getenv("MONGODB_URI", "mongodb://localhost:27017").strip()
@@ -80,6 +80,6 @@ def validate_config(config: AppConfig) -> Tuple[bool, List[str]]:
         
     # Validate Model name
     if not config.openrouter_model:
-        issues.append("OPENROUTER_MODEL is empty. Defaulting to 'recursive/flint-v1.0:free'.")
+        issues.append("OPENROUTER_MODEL is empty. Defaulting to 'recursive/flint-v1.1:free'.")
 
     return len(issues) == 0, issues

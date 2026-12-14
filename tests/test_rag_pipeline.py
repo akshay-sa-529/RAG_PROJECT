@@ -14,7 +14,13 @@ from rag.ingestion import (
     load_pdf_from_bytes,
 )
 from rag.retrieval import format_citations
-from rag.generation import build_context_string, generate_grounded_answer, GROUNDED_SYSTEM_PROMPT
+from rag.generation import (
+    build_context_string,
+    build_notes_context,
+    generate_grounded_answer,
+    generate_smart_notes,
+    GROUNDED_SYSTEM_PROMPT,
+)
 
 
 def test_config_validation_missing_keys():
@@ -136,7 +142,7 @@ def test_empty_chunks_grounded_fallback():
         query="What is the speed of light?",
         retrieved_chunks=[],
         openrouter_api_key="mock_key",
-        model_name="recursive/flint-v1.0:free",
+        model_name="recursive/flint-v1.1:free",
     )
     
     assert result["answer"] == "The provided document does not contain information to answer this question."
@@ -149,3 +155,29 @@ def test_grounded_system_prompt_rules():
     assert "EXCLUSIVELY" in GROUNDED_SYSTEM_PROMPT
     assert "The provided document does not contain information to answer this question." in GROUNDED_SYSTEM_PROMPT
     assert "Do not invent or hallucinate" in GROUNDED_SYSTEM_PROMPT
+
+
+def test_build_notes_context_labels_pages_and_respects_budget():
+    """Test smart-notes context keeps page labels and stops at the character budget."""
+    chunks = [
+        {"page": 1, "content": "First page content. " * 10},
+        {"page": 2, "content": "Second page content. " * 10},
+    ]
+
+    context, used = build_notes_context(chunks, max_chars=600)
+
+    assert "[Page 1]" in context
+    assert "[Page 2]" in context
+    assert len(used) == 2
+    assert len(context) <= 600
+
+
+def test_generate_smart_notes_without_chunks_returns_message():
+    """Test that notes generation declines gracefully when no chunks are stored."""
+    result = generate_smart_notes(
+        doc_id="missing_doc_id",
+        openrouter_api_key="mock_key",
+    )
+
+    assert result["chunks_used"] == 0
+    assert "No indexed text" in result["notes"]

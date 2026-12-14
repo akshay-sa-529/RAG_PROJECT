@@ -124,7 +124,7 @@ def test_mcp_thinking_trace_and_session_logging():
             query="What mechanism do transformers use to weigh token importance?",
             retrieved_chunks=[sample_chunk],
             openrouter_api_key="mock_key",
-            model_name="recursive/flint-v1.0:free",
+            model_name="recursive/flint-v1.1:free",
             doc_id=doc_id,
             include_thinking=True
         )

@@ -82,7 +82,7 @@ RAG_PROJECT/
    - Generate an **API Key** under Data Access Control.
 3. **OpenRouter Account:**
    - Sign up at [openrouter.ai](https://openrouter.ai/) and generate an API key at [openrouter.ai/keys](https://openrouter.ai/keys).
-   - The default model is `recursive/flint-v1.0:free` (free tier).
+   - The default model is `recursive/flint-v1.1:free` (free tier).
 4. **MongoDB (Optional / Recommended):**
    - Local MongoDB (`mongodb://localhost:27017`) or MongoDB Atlas cloud URI (`mongodb+srv://...`).
    - If offline, the application automatically uses the in-memory fallback store.
@@ -122,7 +122,7 @@ QDRANT_COLLECTION_NAME=learning_rag
 
 # OpenRouter LLM Configuration
 OPENROUTER_API_KEY=your_openrouter_api_key_here
-OPENROUTER_MODEL=recursive/flint-v1.0:free
+OPENROUTER_MODEL=recursive/flint-v1.1:free
 
 # MongoDB Configuration (Local or MongoDB Atlas)
 MONGODB_URI=mongodb://localhost:27017

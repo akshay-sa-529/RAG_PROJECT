@@ -23,7 +23,7 @@ from rag.mcp_tools import (
     execute_mcp_chunking,
     execute_mcp_retrieval,
 )
-from rag.generation import generate_grounded_answer
+from rag.generation import generate_grounded_answer, generate_smart_notes
 
 app = FastAPI(
     title="PaperMind RAG API",
@@ -246,6 +246,21 @@ def get_document_chunks(doc_id: str, limit: Optional[int] = Query(None, ge=1, le
         "total_chunks": len(chunks),
         "chunks": chunks
     }
+
+
+@app.post("/documents/{doc_id}/notes", tags=["Documents & Chunks"])
+def generate_document_notes(doc_id: str, model_name: Optional[str] = Query(None)):
+    """Generates structured, page-cited Markdown study notes from the document's stored chunks."""
+    config = get_config()
+    db = get_rag_database()
+    if not db.get_document(doc_id):
+        raise HTTPException(status_code=404, detail=f"Document with ID '{doc_id}' not found.")
+
+    return generate_smart_notes(
+        doc_id=doc_id,
+        openrouter_api_key=config.openrouter_api_key,
+        model_name=model_name or config.openrouter_model
+    )
 
 
 @app.delete("/documents/{doc_id}", tags=["Documents & Chunks"])

@@ -23,11 +23,9 @@ from rag.ingestion import (
     index_chunks_to_qdrant,
 )
 from rag.retrieval import (
-    get_embedding_model,
-    retrieve_relevant_chunks,
     format_citations,
 )
-from rag.generation import generate_grounded_answer
+from rag.generation import generate_grounded_answer, generate_smart_notes
 
 
 # -----------------------------------------------------------------------------
@@ -1331,6 +1329,41 @@ else:
         unsafe_allow_html=True,
     )
 
+    # Smart Notes Generator
+    notes_key = f"smart_notes_{active_doc['doc_id']}"
+    with st.expander("Smart Notes Generator", expanded=False):
+        st.caption("Turn the indexed document into structured, page-cited Markdown study notes.")
+        if st.button(
+            "Generate Smart Notes",
+            type="primary",
+            use_container_width=True,
+            key=f"gen_notes_{active_doc['doc_id']}",
+        ):
+            with st.spinner("Reading the document and drafting structured notes..."):
+                try:
+                    st.session_state[notes_key] = generate_smart_notes(
+                        doc_id=active_doc["doc_id"],
+                        openrouter_api_key=config.openrouter_api_key,
+                        model_name=config.openrouter_model,
+                    )
+                except Exception as notes_exc:
+                    st.error(f"Could not generate notes: {notes_exc}")
+
+        notes_result = st.session_state.get(notes_key)
+        if notes_result:
+            st.markdown(notes_result["notes"])
+            st.download_button(
+                "Download Notes (Markdown)",
+                data=notes_result["notes"],
+                file_name=f"{active_doc['filename'].rsplit('.', 1)[0]}_notes.md",
+                mime="text/markdown",
+                key=f"dl_notes_{active_doc['doc_id']}",
+            )
+            st.caption(
+                f"{notes_result['chunks_used']} passages · pages {notes_result['pages']} · "
+                f"{notes_result['model_used']}"
+            )
+
     # Prompt Starters if chat is clean
     query_from_pill = None
     if not st.session_state.messages:
@@ -1488,17 +1521,12 @@ else:
             )
 
             try:
-                qdrant_client = get_qdrant_client(config.qdrant_url, config.qdrant_api_key)
-                embeddings = get_embedding_model(config.embedding_model_name)
-
-                retrieved_docs = retrieve_relevant_chunks(
-                    client=qdrant_client,
-                    embeddings_model=embeddings,
-                    collection_name=config.qdrant_collection_name,
+                mcp_res = execute_mcp_retrieval(
                     query=final_query,
                     doc_id=active_doc["doc_id"],
                     top_k=config.top_k,
                 )
+                retrieved_docs = mcp_res.get("raw_docs", [])
 
                 result = generate_grounded_answer(
                     query=final_query,

@@ -174,6 +174,7 @@ def execute_mcp_retrieval(
         mongo_chunks = db.get_chunks(doc_id)
         if mongo_chunks:
             retrieval_source = "MongoDB Stored Chunks"
+            filename = (db.get_document(doc_id) or {}).get("filename", "Document.pdf")
             # Basic keyword score ranking for fallback
             q_terms = [t.lower() for t in query.split() if len(t) > 2]
             scored = []
@@ -187,6 +188,7 @@ def execute_mcp_retrieval(
                     page_content=ch.get("content", ""),
                     metadata={
                         "doc_id": doc_id,
+                        "filename": filename,
                         "page": ch.get("page", 1),
                         "page_number": ch.get("page_number", 1),
                         "similarity_score": min(0.95, 0.4 + (sc * 0.1)) if sc > 0 else 0.3

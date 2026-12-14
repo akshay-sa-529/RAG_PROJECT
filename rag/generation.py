@@ -1,6 +1,6 @@
 """
 Generation Module for Learn RAG with MCP-Powered Thinking & Grounded Synthesis.
-Connects to OpenRouter API (recursive/flint-v1.0:free by default),
+Connects to OpenRouter API (recursive/flint-v1.1:free by default),
 orchestrates MCP tool execution during the model thinking/reasoning phase,
 enforces strict context grounding, logs reasoning traces to MongoDB,
 and bundles answers with exact source citations.
@@ -38,6 +38,103 @@ In your thinking process:
 After closing the </thinking> tag, formulate your final answer strictly grounded in the passages."""
 
 
+SMART_NOTES_SYSTEM_PROMPT = """You are an expert study-notes writer. You turn a document's text into clear, structured revision notes.
+
+RULES:
+1. Use ONLY the provided document context. Never add outside knowledge or invent facts.
+2. Write valid Markdown with this structure:
+   # <document title> - Smart Notes
+   ## Overview
+   ## Key Concepts
+   ## Important Details
+   ## Terms & Definitions
+   ## Quick Review Questions
+3. Keep bullets short and concrete. Add a page reference like "(p. 3)" to each important fact.
+4. If a section has no supporting content, write "Not covered in the provided text." instead of guessing."""
+
+
+def build_notes_context(
+    chunks: List[Dict[str, Any]],
+    max_chars: int = 12000
+) -> tuple:
+    """Joins stored chunks into a page-labeled context, capped by character budget."""
+    parts: List[str] = []
+    used: List[Dict[str, Any]] = []
+    total = 0
+
+    for chunk in chunks:
+        content = (chunk.get("content") or "").strip()
+        if not content:
+            continue
+        block = f"[Page {chunk.get('page', 1)}]\n{content}"
+        if total + len(block) > max_chars:
+            if not parts:
+                parts.append(block[:max_chars])
+                used.append(chunk)
+            break
+        parts.append(block)
+        used.append(chunk)
+        total += len(block)
+
+    return "\n\n".join(parts), used
+
+
+def generate_smart_notes(
+    doc_id: str,
+    openrouter_api_key: str,
+    model_name: str = "recursive/flint-v1.1:free",
+    max_chars: int = 12000
+) -> Dict[str, Any]:
+    """Builds structured Markdown study notes from a document's stored chunks."""
+    db = get_rag_database()
+    context, used_chunks = build_notes_context(db.get_chunks(doc_id), max_chars=max_chars)
+    pages = sorted({ch.get("page", 1) for ch in used_chunks})
+
+    if not context:
+        return {
+            "notes": "No indexed text was found for this document. Upload and index it first.",
+            "model_used": model_name,
+            "pages": [],
+            "chunks_used": 0
+        }
+
+    filename = (db.get_document(doc_id) or {}).get("filename", "the document")
+    user_prompt = f"""DOCUMENT: {filename}
+
+DOCUMENT CONTEXT:
+{context}
+
+TASK: Write comprehensive smart notes for this document using the required Markdown structure. Cite page numbers for important facts."""
+
+    llm = get_llm_client(openrouter_api_key=openrouter_api_key, model_name=model_name)
+    messages = [
+        SystemMessage(content=SMART_NOTES_SYSTEM_PROMPT),
+        HumanMessage(content=user_prompt)
+    ]
+
+    try:
+        response = llm.invoke(messages)
+    except Exception as e:
+        fallback_model = "google/gemma-4-26b-a4b-it:free"
+        if ("404" in str(e) or "not available" in str(e).lower()) and model_name != fallback_model:
+            response = get_llm_client(openrouter_api_key, fallback_model).invoke(messages)
+            model_name = fallback_model
+        else:
+            raise
+
+    notes = response.content.strip() if hasattr(response, "content") else str(response).strip()
+    if not notes:
+        raise RuntimeError("The model returned empty notes. Please try again.")
+
+    return {
+        "notes": notes,
+        "model_used": model_name,
+        "pages": pages,
+        "chunks_used": len(used_chunks)
+    }
+
+
+
 def build_context_string(chunks: List[Document]) -> str:
     """Formats retrieved chunks into a clearly labeled context block with page indicators."""
     if not chunks:
@@ -57,7 +154,7 @@ def build_context_string(chunks: List[Document]) -> str:
 
 def get_llm_client(
     openrouter_api_key: str,
-    model_name: str = "recursive/flint-v1.0:free",
+    model_name: str = "recursive/flint-v1.1:free",
     temperature: float = 0.2
 ) -> ChatOpenAI:
     """Creates and returns a LangChain ChatOpenAI instance configured for OpenRouter."""
@@ -66,7 +163,7 @@ def get_llm_client(
         openai_api_key=openrouter_api_key,
         openai_api_base="https://openrouter.ai/api/v1",
         temperature=temperature,
-        max_tokens=1024,
+        max_tokens=4096,
         default_headers={
             "HTTP-Referer": "https://github.com/learn-rag-workshop",
             "X-Title": "Learn RAG Workshop"
@@ -78,7 +175,7 @@ def generate_grounded_answer(
     query: str,
     retrieved_chunks: Optional[List[Document]] = None,
     openrouter_api_key: str = "",
-    model_name: str = "recursive/flint-v1.0:free",
+    model_name: str = "recursive/flint-v1.1:free",
     doc_id: Optional[str] = None,
     include_thinking: bool = True
 ) -> Dict[str, Any]:
@@ -177,7 +274,7 @@ ANSWER (grounded strictly in the document context above):"""
     try:
         response = llm.invoke(messages)
     except Exception as e:
-        fallback_model = "meta-llama/llama-3.1-8b-instruct"
+        fallback_model = "google/gemma-4-26b-a4b-it:free"
         if ("404" in str(e) or "not available" in str(e).lower()) and model_name != fallback_model:
             fallback_llm = get_llm_client(openrouter_api_key=openrouter_api_key, model_name=fallback_model, temperature=0.2)
             response = fallback_llm.invoke(messages)
