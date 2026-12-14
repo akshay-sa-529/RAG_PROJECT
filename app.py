@@ -1332,7 +1332,7 @@ else:
     # Smart Notes Generator
     notes_key = f"smart_notes_{active_doc['doc_id']}"
     with st.expander("Smart Notes Generator", expanded=False):
-        st.caption("Turn the indexed document into structured, page-cited Markdown study notes.")
+        st.caption("Turn the indexed document into structured, page-cited Markdown study notes. Free models can take a couple of minutes.")
         if st.button(
             "Generate Smart Notes",
             type="primary",

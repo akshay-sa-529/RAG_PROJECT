@@ -50,7 +50,8 @@ RULES:
    ## Terms & Definitions
    ## Quick Review Questions
 3. Keep bullets short and concrete. Add a page reference like "(p. 3)" to each important fact.
-4. If a section has no supporting content, write "Not covered in the provided text." instead of guessing."""
+4. If a section has no supporting content, write "Not covered in the provided text." instead of guessing.
+5. Keep the whole note set concise: under ~800 words."""
 
 
 def build_notes_context(
@@ -106,25 +107,34 @@ DOCUMENT CONTEXT:
 
 TASK: Write comprehensive smart notes for this document using the required Markdown structure. Cite page numbers for important facts."""
 
-    llm = get_llm_client(openrouter_api_key=openrouter_api_key, model_name=model_name)
     messages = [
         SystemMessage(content=SMART_NOTES_SYSTEM_PROMPT),
         HumanMessage(content=user_prompt)
     ]
 
-    try:
-        response = llm.invoke(messages)
-    except Exception as e:
-        fallback_model = "google/gemma-4-26b-a4b-it:free"
-        if ("404" in str(e) or "not available" in str(e).lower()) and model_name != fallback_model:
-            response = get_llm_client(openrouter_api_key, fallback_model).invoke(messages)
-            model_name = fallback_model
-        else:
-            raise
+    fallback_models = [
+        "google/gemma-4-26b-a4b-it:free",
+        "meta/muse-ember-1.1:free",
+        "nvidia/nemotron-3.5-lightning:free",
+    ]
+    notes = ""
+    for candidate in [model_name] + [m for m in fallback_models if m != model_name]:
+        try:
+            response = get_llm_client(
+                openrouter_api_key, candidate, timeout=120, max_retries=0
+            ).invoke(messages)
+            notes = response.content.strip() if hasattr(response, "content") else str(response).strip()
+        except Exception:
+            notes = ""
+        if len(notes) >= 10:
+            model_name = candidate
+            break
 
-    notes = response.content.strip() if hasattr(response, "content") else str(response).strip()
-    if not notes:
-        raise RuntimeError("The model returned empty notes. Please try again.")
+    if len(notes) < 10:
+        raise RuntimeError(
+            "No free model returned notes. OpenRouter's free tier may be rate-limited; "
+            "try again shortly or set a paid OPENROUTER_MODEL."
+        )
 
     return {
         "notes": notes,
@@ -155,9 +165,17 @@ def build_context_string(chunks: List[Document]) -> str:
 def get_llm_client(
     openrouter_api_key: str,
     model_name: str = "recursive/flint-v1.1:free",
-    temperature: float = 0.2
+    temperature: float = 0.2,
+    timeout: Optional[float] = None,
+    max_retries: Optional[int] = None
 ) -> ChatOpenAI:
     """Creates and returns a LangChain ChatOpenAI instance configured for OpenRouter."""
+    client_kwargs: Dict[str, Any] = {}
+    if timeout is not None:
+        client_kwargs["timeout"] = timeout
+    if max_retries is not None:
+        client_kwargs["max_retries"] = max_retries
+
     return ChatOpenAI(
         model=model_name,
         openai_api_key=openrouter_api_key,
@@ -167,7 +185,8 @@ def get_llm_client(
         default_headers={
             "HTTP-Referer": "https://github.com/learn-rag-workshop",
             "X-Title": "Learn RAG Workshop"
-        }
+        },
+        **client_kwargs
     )
 
 

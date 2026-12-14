@@ -42,6 +42,7 @@ Upload any text-based PDF, execute semantic chunking via **MCP Tools**, persist 
 - **Human-Friendly 1-Indexed Citations:** Automatically maps internal 0-indexed page coordinates to natural 1-indexed page citations (e.g., `document.pdf (Pages 2, 4)`).
 - **Multi-Document Isolation:** Every chunk is tagged with a SHA-256 based `doc_id`. Similarity searches are strictly scoped with Qdrant payload filters.
 - **Strict Grounding:** The LLM prompt restricts the model exclusively to uploaded context. If information is missing, it refuses to hallucinate: *"The provided document does not contain information to answer this question."*
+- **Smart Notes Generator:** One click turns a document's stored chunks into structured, page-cited Markdown study notes (Overview, Key Concepts, Important Details, Terms, Review Questions), with a downloadable `.md` file in the UI and a REST endpoint.
 
 ---
 
@@ -178,6 +179,7 @@ Open your browser at `http://localhost:8501`.
 | `GET` | `/documents` | List registered documents from MongoDB |
 | `GET` | `/documents/{doc_id}` | Retrieve document details by doc_id |
 | `GET` | `/documents/{doc_id}/chunks` | Retrieve chunk records from MongoDB |
+| `POST` | `/documents/{doc_id}/notes` | Generate structured, page-cited Markdown study notes |
 | `DELETE` | `/documents/{doc_id}` | Delete document and chunks from MongoDB and Qdrant |
 | `POST` | `/query` | Execute MCP thinking retrieval and grounded LLM generation |
 | `GET` | `/history` | Retrieve recent thinking sessions from MongoDB |

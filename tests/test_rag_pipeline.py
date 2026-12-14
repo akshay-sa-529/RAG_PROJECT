@@ -181,3 +181,34 @@ def test_generate_smart_notes_without_chunks_returns_message():
 
     assert result["chunks_used"] == 0
     assert "No indexed text" in result["notes"]
+
+
+def test_generate_smart_notes_falls_back_on_empty_response(monkeypatch):
+    """Test that an empty primary-model response retries on a fallback model."""
+    import rag.generation as gen
+
+    class FakeDB:
+        def get_chunks(self, doc_id):
+            return [{"page": 1, "content": "Indexed document content."}]
+
+        def get_document(self, doc_id):
+            return {"filename": "notes.pdf"}
+
+    class FakeResponse:
+        def __init__(self, content):
+            self.content = content
+
+    class FakeLLM:
+        def __init__(self, name):
+            self.name = name
+
+        def invoke(self, messages):
+            return FakeResponse("" if self.name == "primary" else "# Smart Notes")
+
+    monkeypatch.setattr(gen, "get_rag_database", lambda: FakeDB())
+    monkeypatch.setattr(gen, "get_llm_client", lambda key, name, **kwargs: FakeLLM(name))
+
+    result = gen.generate_smart_notes("doc_id", "mock_key", model_name="primary")
+
+    assert result["notes"] == "# Smart Notes"
+    assert result["model_used"] == "google/gemma-4-26b-a4b-it:free"
